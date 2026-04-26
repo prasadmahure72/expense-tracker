@@ -1,271 +1,223 @@
 import { useState, useEffect } from "react";
-import { PieChart, Pie, Cell, Tooltip, BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Legend } from "recharts";
+import {
+  PieChart, Pie, Cell, Tooltip, Legend,
+  BarChart, Bar, XAxis, YAxis, ResponsiveContainer
+} from "recharts";
 import "./App.css";
 
 const CATEGORIES = ["Food", "Entertainment", "Travel", "Shopping", "Health", "Other"];
+const COLORS = ["#a855f7", "#f97316", "#eab308", "#4D96FF", "#6BCB77", "#FF6B6B"];
 
-const COLORS = ["#FF6B6B", "#FFD93D", "#6BCB77", "#4D96FF", "#C77DFF", "#FF9A3C"];
+const CATEGORY_ICONS = {
+  Food: "🍕", Entertainment: "🎬", Travel: "✈️",
+  Shopping: "🛍️", Health: "💊", Other: "📦",
+};
 
-function Modal({ show, onClose, children }) {
+function Modal({ show, children }) {
   if (!show) return null;
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="modal-box" onClick={(e) => e.stopPropagation()}>
-        <button className="modal-close" onClick={onClose}>✕</button>
-        {children}
-      </div>
+    <div className="modal-overlay">
+      <div className="modal-box">{children}</div>
     </div>
   );
 }
 
-function App() {
+export default function App() {
   const [wallet, setWallet] = useState(() => {
-    const saved = localStorage.getItem("walletBalance");
-    return saved ? parseFloat(saved) : 5000;
+    const s = localStorage.getItem("walletBalance");
+    return s ? parseFloat(s) : 5000;
   });
-
   const [expenses, setExpenses] = useState(() => {
-    const saved = localStorage.getItem("expenses");
-    return saved ? JSON.parse(saved) : [];
+    const s = localStorage.getItem("expenses");
+    return s ? JSON.parse(s) : [];
   });
-
   const [showIncomeModal, setShowIncomeModal] = useState(false);
   const [showExpenseModal, setShowExpenseModal] = useState(false);
   const [incomeAmount, setIncomeAmount] = useState("");
   const [editingExpense, setEditingExpense] = useState(null);
-
   const [form, setForm] = useState({ title: "", price: "", category: "", date: "" });
 
-  useEffect(() => {
-    localStorage.setItem("walletBalance", wallet);
-  }, [wallet]);
+  useEffect(() => { localStorage.setItem("walletBalance", wallet); }, [wallet]);
+  useEffect(() => { localStorage.setItem("expenses", JSON.stringify(expenses)); }, [expenses]);
 
-  useEffect(() => {
-    localStorage.setItem("expenses", JSON.stringify(expenses));
-  }, [expenses]);
+  const totalExpenses = expenses.reduce((s, e) => s + parseFloat(e.price), 0);
 
   const handleAddIncome = (e) => {
     e.preventDefault();
-    const amount = parseFloat(incomeAmount);
-    if (!amount || amount <= 0) return;
-    setWallet((prev) => prev + amount);
+    const amt = parseFloat(incomeAmount);
+    if (!amt || amt <= 0) return;
+    setWallet(p => p + amt);
     setIncomeAmount("");
     setShowIncomeModal(false);
   };
 
   const handleExpenseSubmit = (e) => {
     e.preventDefault();
-    const amount = parseFloat(form.price);
+    const amt = parseFloat(form.price);
     if (!form.title || !form.price || !form.category || !form.date) return;
-
     if (editingExpense) {
-      const oldAmount = parseFloat(editingExpense.price);
-      const diff = amount - oldAmount;
-      if (diff > 0 && diff > wallet) {
-        alert("Insufficient wallet balance!");
-        return;
-      }
-      setWallet((prev) => prev - diff);
-      setExpenses((prev) =>
-        prev.map((ex) => (ex.id === editingExpense.id ? { ...form, id: ex.id } : ex))
-      );
+      const diff = amt - parseFloat(editingExpense.price);
+      if (diff > 0 && diff > wallet) { alert("Insufficient wallet balance!"); return; }
+      setWallet(p => p - diff);
+      setExpenses(p => p.map(ex => ex.id === editingExpense.id ? { ...form, id: ex.id } : ex));
     } else {
-      if (amount > wallet) {
-        alert("Insufficient wallet balance!");
-        return;
-      }
-      setWallet((prev) => prev - amount);
-      setExpenses((prev) => [...prev, { ...form, id: Date.now() }]);
+      if (amt > wallet) { alert("Insufficient wallet balance!"); return; }
+      setWallet(p => p - amt);
+      setExpenses(p => [...p, { ...form, id: Date.now() }]);
     }
-
     setForm({ title: "", price: "", category: "", date: "" });
     setEditingExpense(null);
     setShowExpenseModal(false);
   };
 
-  const handleEdit = (expense) => {
-    setEditingExpense(expense);
-    setForm({ title: expense.title, price: expense.price, category: expense.category, date: expense.date });
+  const handleEdit = (ex) => {
+    setEditingExpense(ex);
+    setForm({ title: ex.title, price: ex.price, category: ex.category, date: ex.date });
     setShowExpenseModal(true);
   };
 
-  const handleDelete = (expense) => {
-    setWallet((prev) => prev + parseFloat(expense.price));
-    setExpenses((prev) => prev.filter((ex) => ex.id !== expense.id));
+  const handleDelete = (ex) => {
+    setWallet(p => p + parseFloat(ex.price));
+    setExpenses(p => p.filter(e => e.id !== ex.id));
   };
 
-  // Pie chart data
-  const categoryTotals = CATEGORIES.map((cat) => ({
+  const pieData = CATEGORIES.map((cat, i) => ({
     name: cat,
-    value: expenses.filter((ex) => ex.category === cat).reduce((sum, ex) => sum + parseFloat(ex.price), 0),
-  })).filter((c) => c.value > 0);
+    value: expenses.filter(e => e.category === cat).reduce((s, e) => s + parseFloat(e.price), 0),
+    color: COLORS[i],
+  })).filter(c => c.value > 0);
 
-  // Bar chart data
   const barData = CATEGORIES.map((cat, i) => ({
     name: cat,
-    amount: expenses.filter((ex) => ex.category === cat).reduce((sum, ex) => sum + parseFloat(ex.price), 0),
+    amount: expenses.filter(e => e.category === cat).reduce((s, e) => s + parseFloat(e.price), 0),
     fill: COLORS[i],
-  })).filter((c) => c.amount > 0);
-
-  const totalExpenses = expenses.reduce((sum, ex) => sum + parseFloat(ex.price), 0);
+  }));
 
   return (
     <div className="app">
       <h1 className="app-title">Expense Tracker</h1>
 
-      {/* Top Cards */}
-      <div className="top-cards">
-        <div className="card wallet-card">
-          <h3>Wallet Balance: <span className="green">${wallet.toFixed(2)}</span></h3>
-          <button type="button" className="btn btn-green" onClick={() => setShowIncomeModal(true)}>
-            + Add Income
-          </button>
+      {/* Top Row */}
+      <div className="top-row">
+        <div className="balance-card">
+          <p className="balance-label">Wallet Balance: <span className="clr-green">₹{wallet.toFixed(0)}</span></p>
+          <button type="button" className="btn btn-green" onClick={() => setShowIncomeModal(true)}>+ Add Income</button>
         </div>
-
-        <div className="card expense-card">
-          <h3>Expenses: <span className="red">${totalExpenses.toFixed(2)}</span></h3>
+        <div className="balance-card">
+          <p className="balance-label">Expenses: <span className="clr-orange">₹{totalExpenses.toFixed(0)}</span></p>
           <button type="button" className="btn btn-red" onClick={() => {
             setEditingExpense(null);
             setForm({ title: "", price: "", category: "", date: "" });
             setShowExpenseModal(true);
-          }}>
-            + Add Expense
-          </button>
+          }}>+ Add Expense</button>
         </div>
-
-        <div className="card chart-card">
-          {categoryTotals.length > 0 ? (
+        <div className="pie-card">
+          {pieData.length > 0 ? (
             <ResponsiveContainer width="100%" height={180}>
               <PieChart>
-                <Pie data={categoryTotals} cx="50%" cy="50%" outerRadius={70} dataKey="value" label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}>
-                  {categoryTotals.map((entry, index) => (
-                    <Cell key={entry.name} fill={COLORS[CATEGORIES.indexOf(entry.name) % COLORS.length]} />
-                  ))}
+                <Pie data={pieData} cx="50%" cy="50%" outerRadius={65} dataKey="value"
+                  label={({ percent }) => `${(percent * 100).toFixed(0)}%`}>
+                  {pieData.map((entry) => <Cell key={entry.name} fill={entry.color} />)}
                 </Pie>
-                <Tooltip formatter={(val) => `$${val.toFixed(2)}`} />
+                <Tooltip formatter={(v) => `₹${v}`} />
+                <Legend formatter={(value, entry) => <span style={{ color: entry.color }}>{value}</span>} />
               </PieChart>
             </ResponsiveContainer>
           ) : (
-            <p className="no-data">No expense data yet</p>
+            <div className="empty-pie">
+              <div className="legend-row">
+                {["Food", "Entertainment", "Travel"].map((cat, i) => (
+                  <span key={cat} className="legend-item">
+                    <span className="legend-dot" style={{ background: COLORS[i] }}></span>
+                    <span style={{ color: COLORS[i] }}>{cat}</span>
+                  </span>
+                ))}
+              </div>
+            </div>
           )}
         </div>
       </div>
 
-      {/* Bottom Section */}
-      <div className="bottom-section">
-        {/* Expense List */}
-        <div className="expense-list-section">
-          <h2>Recent Transactions</h2>
-          {expenses.length === 0 ? (
-            <p className="no-data">No expenses yet. Start adding!</p>
-          ) : (
-            <ul className="expense-list">
-              {[...expenses].reverse().map((ex) => (
-                <li key={ex.id} className="expense-item">
-                  <div className="expense-icon" style={{ background: COLORS[CATEGORIES.indexOf(ex.category) % COLORS.length] }}>
-                    {ex.category[0]}
-                  </div>
-                  <div className="expense-info">
-                    <span className="expense-title">{ex.title}</span>
-                    <span className="expense-meta">{ex.category} • {ex.date}</span>
-                  </div>
-                  <div className="expense-right">
-                    <span className="expense-amount">-${parseFloat(ex.price).toFixed(2)}</span>
-                    <div className="expense-actions">
-                      <button className="btn-edit" onClick={() => handleEdit(ex)}>✏️</button>
-                      <button className="btn-delete" onClick={() => handleDelete(ex)}>🗑️</button>
+      {/* Bottom Row */}
+      <div className="bottom-row">
+        <div className="transactions-section">
+          <h2 className="section-title">Recent Transactions</h2>
+          <div className="transactions-box">
+            {expenses.length === 0 ? (
+              <p className="no-tx">No transactions!</p>
+            ) : (
+              <ul className="tx-list">
+                {[...expenses].reverse().map((ex) => (
+                  <li key={ex.id} className="tx-item">
+                    <div className="tx-icon">{CATEGORY_ICONS[ex.category] || "📦"}</div>
+                    <div className="tx-info">
+                      <span className="tx-title">{ex.title}</span>
+                      <span className="tx-date">{ex.date}</span>
+                      <span className="tx-amt clr-orange">₹{parseFloat(ex.price).toFixed(0)}</span>
                     </div>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
+                    <div className="tx-actions">
+                      <button className="icon-btn del-btn" onClick={() => handleDelete(ex)}>🗑</button>
+                      <button className="icon-btn edit-btn" onClick={() => handleEdit(ex)}>✏️</button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         </div>
 
-        {/* Bar Chart */}
-        <div className="bar-chart-section">
-          <h2>Top Expenses</h2>
-          {barData.length > 0 ? (
-            <ResponsiveContainer width="100%" height={250}>
-              <BarChart data={barData} margin={{ top: 10, right: 10, left: 0, bottom: 5 }}>
-                <XAxis dataKey="name" tick={{ fontSize: 12 }} />
-                <YAxis tick={{ fontSize: 12 }} />
-                <Tooltip formatter={(val) => `$${val.toFixed(2)}`} />
-                <Bar dataKey="amount" radius={[6, 6, 0, 0]}>
-                  {barData.map((entry, index) => (
-                    <Cell key={index} fill={entry.fill} />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          ) : (
-            <p className="no-data">No data to display</p>
-          )}
+        <div className="bar-section">
+          <h2 className="section-title">Top Expenses</h2>
+          <ResponsiveContainer width="100%" height={220}>
+            <BarChart data={barData} layout="vertical" margin={{ left: 10, right: 20, top: 5, bottom: 5 }}>
+              <XAxis type="number" hide />
+              <YAxis type="category" dataKey="name" tick={{ fill: "#ccc", fontSize: 13 }} width={100} />
+              <Tooltip formatter={(v) => `₹${v}`} />
+              <Bar dataKey="amount" radius={[0, 6, 6, 0]}>
+                {barData.map((entry, i) => <Cell key={i} fill={entry.fill} />)}
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
         </div>
       </div>
 
-      {/* Add Income Modal */}
-      <Modal show={showIncomeModal} onClose={() => setShowIncomeModal(false)}>
-        <h2>Add Balance</h2>
+      {/* Income Modal */}
+      <Modal show={showIncomeModal}>
+        <h2 className="modal-title">Add Balance</h2>
         <form onSubmit={handleAddIncome} className="modal-form">
-          <input
-            type="number"
-            placeholder="Income Amount"
-            value={incomeAmount}
-            onChange={(e) => setIncomeAmount(e.target.value)}
-            min="1"
-            required
-          />
-          <button type="submit" className="btn btn-green">Add Balance</button>
+          <div className="modal-row">
+            <input type="number" placeholder="Income Amount" value={incomeAmount}
+              onChange={(e) => setIncomeAmount(e.target.value)} min="1" required />
+            <button type="submit" className="btn btn-orange">Add Balance</button>
+            <button type="button" className="btn btn-cancel" onClick={() => setShowIncomeModal(false)}>Cancel</button>
+          </div>
         </form>
       </Modal>
 
-      {/* Add/Edit Expense Modal */}
-      <Modal show={showExpenseModal} onClose={() => { setShowExpenseModal(false); setEditingExpense(null); setForm({ title: "", price: "", category: "", date: "" }); }}>
-        <h2>{editingExpense ? "Edit Expense" : "Add Expense"}</h2>
+      {/* Expense Modal */}
+      <Modal show={showExpenseModal}>
+        <h2 className="modal-title">{editingExpense ? "Edit Expense" : "Add Expenses"}</h2>
         <form onSubmit={handleExpenseSubmit} className="modal-form">
-          <input
-            name="title"
-            type="text"
-            placeholder="Title"
-            value={form.title}
-            onChange={(e) => setForm({ ...form, title: e.target.value })}
-            required
-          />
-          <input
-            name="price"
-            type="number"
-            placeholder="Price"
-            value={form.price}
-            onChange={(e) => setForm({ ...form, price: e.target.value })}
-            min="1"
-            required
-          />
-          <select
-            name="category"
-            value={form.category}
-            onChange={(e) => setForm({ ...form, category: e.target.value })}
-            required
-          >
-            <option value="">Select Category</option>
-            {CATEGORIES.map((cat) => (
-              <option key={cat} value={cat}>{cat}</option>
-            ))}
-          </select>
-          <input
-            name="date"
-            type="date"
-            value={form.date}
-            onChange={(e) => setForm({ ...form, date: e.target.value })}
-            required
-          />
-          <button type="submit" className="btn btn-red">
-            {editingExpense ? "Update Expense" : "Add Expense"}
-          </button>
+          <div className="modal-grid">
+            <input name="title" type="text" placeholder="Title" value={form.title}
+              onChange={(e) => setForm({ ...form, title: e.target.value })} required />
+            <input name="price" type="number" placeholder="Price" value={form.price}
+              onChange={(e) => setForm({ ...form, price: e.target.value })} min="1" required />
+            <select name="category" value={form.category}
+              onChange={(e) => setForm({ ...form, category: e.target.value })} required>
+              <option value="">Select category</option>
+              {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
+            </select>
+            <input name="date" type="date" value={form.date}
+              onChange={(e) => setForm({ ...form, date: e.target.value })} required />
+          </div>
+          <div className="modal-actions">
+            <button type="submit" className="btn btn-orange">{editingExpense ? "Update Expense" : "Add Expense"}</button>
+            <button type="button" className="btn btn-cancel"
+              onClick={() => { setShowExpenseModal(false); setEditingExpense(null); }}>Cancel</button>
+          </div>
         </form>
       </Modal>
     </div>
   );
 }
-
-export default App;
